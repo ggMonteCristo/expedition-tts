@@ -241,6 +241,15 @@ class RelayBot:
             log.info("Ignoring %s from non-mod/vip: %s", COMMAND, event.get("chatter_user_login"))
             return
 
+        # Diagnostic: shows whether Twitch flagged this as a reply and what the
+        # raw text was. Helps confirm the reply path end-to-end.
+        log.info(
+            "%s detected from %s | is_reply=%s | raw=%r | reply_keys=%s",
+            COMMAND, event.get("chatter_user_login"),
+            bool(reply), raw,
+            sorted(reply.keys()) if isinstance(reply, dict) else None,
+        )
+
         if reply and reply.get("parent_message_body"):
             asker = reply.get("parent_user_name") or reply.get("parent_user_login") or "someone"
             question = reply.get("parent_message_body").strip()
