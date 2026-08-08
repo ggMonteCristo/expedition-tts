@@ -220,26 +220,33 @@ class RelayBot:
         return True
 
     async def handle_message(self, event):
-        text = (event.get("message", {}).get("text") or "").strip()
-        if not text:
+        raw = (event.get("message", {}).get("text") or "").strip()
+        if not raw:
             return
-        parts = text.split(None, 1)
-        if parts[0].lower() != COMMAND:
+        reply = event.get("reply")
+
+        # When a user REPLIES to a message, Twitch prepends the parent author's
+        # @mention to the text (e.g. "@Adanion !q"). Strip any leading @mention
+        # tokens so the command is matched whether typed inline or as a reply.
+        tokens = raw.split()
+        while tokens and tokens[0].startswith("@"):
+            tokens.pop(0)
+        if not tokens or tokens[0].lower() != COMMAND:
             return
-        # Ignore our own posts defensively (they don't start with !q anyway).
+
+        # Ignore our own posts defensively.
         if event.get("chatter_user_id") == self.bot_user_id:
             return
         if not self._allowed(event):
             log.info("Ignoring %s from non-mod/vip: %s", COMMAND, event.get("chatter_user_login"))
             return
 
-        reply = event.get("reply")
         if reply and reply.get("parent_message_body"):
             asker = reply.get("parent_user_name") or reply.get("parent_user_login") or "someone"
             question = reply.get("parent_message_body").strip()
             line = f"{asker} asks: {question}"
         else:
-            inline = parts[1].strip() if len(parts) > 1 else ""
+            inline = " ".join(tokens[1:]).strip()
             if not inline:
                 log.info("%s with no reply and no text; ignoring.", COMMAND)
                 return
