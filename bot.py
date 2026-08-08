@@ -78,6 +78,8 @@ logging.basicConfig(
 )
 log = logging.getLogger("expedition-tts")
 
+VERSION = "v3-diag"  # bump this each deploy so the startup log confirms it's live
+
 
 # --------------------------------------------------------------------------
 # Token management: swap the long-lived refresh token for short-lived access
@@ -225,6 +227,17 @@ class RelayBot:
             return
         reply = event.get("reply")
 
+        # DIAGNOSTIC (temporary): fire for ANY reply or ANY message containing
+        # the command, BEFORE matching, so we can see exactly what Twitch sends
+        # for a reply — including cases the command match would otherwise drop.
+        if reply or (COMMAND in raw.lower()):
+            log.info(
+                "DIAG chatter=%s is_reply=%s raw=%r reply_keys=%s",
+                event.get("chatter_user_login"),
+                bool(reply), raw,
+                sorted(reply.keys()) if isinstance(reply, dict) else None,
+            )
+
         # When a user REPLIES to a message, Twitch prepends the parent author's
         # @mention to the text (e.g. "@Adanion !q"). Strip any leading @mention
         # tokens so the command is matched whether typed inline or as a reply.
@@ -240,15 +253,6 @@ class RelayBot:
         if not self._allowed(event):
             log.info("Ignoring %s from non-mod/vip: %s", COMMAND, event.get("chatter_user_login"))
             return
-
-        # Diagnostic: shows whether Twitch flagged this as a reply and what the
-        # raw text was. Helps confirm the reply path end-to-end.
-        log.info(
-            "%s detected from %s | is_reply=%s | raw=%r | reply_keys=%s",
-            COMMAND, event.get("chatter_user_login"),
-            bool(reply), raw,
-            sorted(reply.keys()) if isinstance(reply, dict) else None,
-        )
 
         if reply and reply.get("parent_message_body"):
             asker = reply.get("parent_user_name") or reply.get("parent_user_login") or "someone"
@@ -429,7 +433,7 @@ async def main():
         await runner.setup()
         site = web.TCPSite(runner, "0.0.0.0", PORT)
         await site.start()
-        log.info("Web server listening on port %s.", PORT)
+        log.info("Web server listening on port %s. Code version: %s", PORT, VERSION)
 
         if not (CLIENT_ID and CLIENT_SECRET and REFRESH_TOKEN and CHANNEL):
             log.warning(
